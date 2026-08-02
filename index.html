@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Mini Battle Royale</title>
+<style>
+body{
+margin:0;
+overflow:hidden;
+background:#111;
+}
+canvas{
+display:block;
+background:#4b8f45;
+}
+</style>
+</head>
+
+<body>
+
+<canvas id="game"></canvas>
+
+<script>
+
+const canvas=document.getElementById("game");
+const ctx=canvas.getContext("2d");
+
+canvas.width=innerWidth;
+canvas.height=innerHeight;
+
+
+// PLAYER
+
+let player={
+x:canvas.width/2,
+y:canvas.height/2,
+size:25,
+speed:2,
+hp:100,
+ammo:200,
+damage:2
+};
+
+
+let keys={};
+let bullets=[];
+let enemyBullets=[];
+let enemies=[];
+let loot=[];
+
+
+// SAFE ZONE
+
+let zone={
+x:canvas.width/2,
+y:canvas.height/2,
+radius:350
+};
+
+
+// ENEMIES
+
+for(let i=0;i<12;i++){
+
+enemies.push({
+
+x:Math.random()*canvas.width,
+y:Math.random()*canvas.height,
+hp:100,
+cool:0
+
+});
+
+}
+
+
+// LOOT
+
+for(let i=0;i<5;i++){
+
+loot.push({
+
+x:Math.random()*canvas.width,
+y:Math.random()*canvas.height
+
+});
+
+}
+
+
+
+// CONTROLS
+
+document.addEventListener("keydown",e=>{
+
+keys[e.key.toLowerCase()]=true;
+
+if(e.key.toLowerCase()=="r")
+player.ammo=200;
+
+});
+
+
+document.addEventListener("keyup",e=>{
+
+keys[e.key.toLowerCase()]=false;
+
+});
+
+
+
+// SHOOT
+
+canvas.addEventListener("click",e=>{
+
+if(player.ammo<=0)return;
+
+
+let a=Math.atan2(
+e.clientY-player.y,
+e.clientX-player.x
+);
+
+
+bullets.push({
+
+x:player.x,
+y:player.y,
+dx:Math.cos(a)*10,
+dy:Math.sin(a)*10
+
+});
+
+
+player.ammo--;
+
+});
+
+
+
+
+
+function update(){
+
+
+// MOVE
+
+if(keys.w)player.y-=player.speed;
+if(keys.s)player.y+=player.speed;
+if(keys.a)player.x-=player.speed;
+if(keys.d)player.x+=player.speed;
+
+
+
+// SAFE ZONE DAMAGE
+
+let d=Math.hypot(
+player.x-zone.x,
+player.y-zone.y
+);
+
+if(d>zone.radius)
+player.hp-=0.2;
+
+
+
+// BULLETS
+
+bullets.forEach(b=>{
+
+b.x+=b.dx;
+b.y+=b.dy;
+
+});
+
+
+
+// ENEMY AI
+
+enemies.forEach(e=>{
+
+
+let a=Math.atan2(
+player.y-e.y,
+player.x-e.x
+);
+
+
+e.x+=Math.cos(a)*1;
+e.y+=Math.sin(a)*1;
+
+
+
+if(e.cool<=0){
+
+enemyBullets.push({
+
+x:e.x,
+y:e.y,
+dx:Math.cos(a)*5,
+dy:Math.sin(a)*5
+
+});
+
+e.cool=80;
+
+}
+
+e.cool--;
+
+
+
+bullets.forEach(b=>{
+
+
+if(Math.hypot(b.x-e.x,b.y-e.y)<20){
+
+e.hp-=player.damage;
+b.x=-100;
+
+}
+
+});
+
+
+
+});
+
+
+
+// ENEMY BULLETS
+
+enemyBullets.forEach(b=>{
+
+b.x+=b.dx;
+b.y+=b.dy;
+
+
+if(Math.hypot(
+b.x-player.x,
+b.y-player.y
+)<20){
+
+player.hp-=5;
+b.x=-100;
+
+}
+
+
+});
+
+
+
+// REMOVE DEAD
+
+enemies=enemies.filter(e=>e.hp>0);
+
+
+
+// LOOT PICK
+
+loot.forEach((l,i)=>{
+
+if(Math.hypot(
+player.x-l.x,
+player.y-l.y
+)<30){
+
+player.damage+=10;
+loot.splice(i,1);
+
+}
+
+});
+
+
+
+// ZONE SHRINK
+
+if(zone.radius>100)
+zone.radius-=0.02;
+
+
+}
+
+
+
+
+
+function draw(){
+
+ctx.clearRect(0,0,canvas.width,canvas.height);
+
+
+// ZONE
+
+ctx.beginPath();
+ctx.arc(zone.x,zone.y,zone.radius,0,Math.PI*2);
+ctx.strokeStyle="cyan";
+ctx.lineWidth=5;
+ctx.stroke();
+
+
+
+// PLAYER
+
+ctx.fillStyle="blue";
+
+ctx.fillRect(
+player.x-12,
+player.y-12,
+25,
+25
+);
+
+
+
+// ENEMIES
+
+ctx.fillStyle="red";
+
+enemies.forEach(e=>{
+
+ctx.fillRect(
+e.x-12,
+e.y-12,
+25,
+25
+);
+
+});
+
+
+// LOOT
+
+ctx.fillStyle="gold";
+
+loot.forEach(l=>{
+
+ctx.fillRect(
+l.x-8,
+l.y-8,
+16,
+16
+);
+
+});
+
+
+// BULLETS
+
+ctx.fillStyle="yellow";
+
+bullets.forEach(b=>{
+
+ctx.beginPath();
+ctx.arc(b.x,b.y,5,0,Math.PI*2);
+ctx.fill();
+
+});
+
+
+// ENEMY BULLETS
+
+ctx.fillStyle="orange";
+
+enemyBullets.forEach(b=>{
+
+ctx.beginPath();
+ctx.arc(b.x,b.y,5,0,Math.PI*2);
+ctx.fill();
+
+});
+
+
+
+
+// UI
+
+ctx.fillStyle="white";
+ctx.font="20px Arial";
+
+ctx.fillText("HP: "+Math.floor(player.hp),20,30);
+ctx.fillText("Ammo: "+player.ammo,20,60);
+ctx.fillText("Damage: "+player.damage,20,90);
+
+
+
+// MINI MAP
+
+ctx.fillStyle="black";
+ctx.fillRect(
+canvas.width-160,
+20,
+140,
+140
+);
+
+
+ctx.fillStyle="blue";
+ctx.fillRect(
+canvas.width-90,
+90,
+10,
+10
+);
+
+
+if(player.hp<=0){
+
+ctx.font="50px Arial";
+ctx.fillText(
+"GAME OVER",
+canvas.width/2-150,
+canvas.height/2
+);
+
+}
+
+
+if(enemies.length==0){
+
+ctx.font="50px Arial";
+ctx.fillText(
+"WINNER",
+canvas.width/2-100,
+canvas.height/2
+);
+
+}
+
+
+}
+
+
+
+
+function game(){
+
+update();
+draw();
+
+requestAnimationFrame(game);
+
+}
+
+game();
+
+
+
+</script>
+
+</body>
+</html>
+
+
+
+
+
+
+
+
+
